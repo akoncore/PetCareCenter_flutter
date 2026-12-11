@@ -82,9 +82,12 @@ class _TransportCard extends StatelessWidget {
             if (startsAt != null) Text(formatDateTime(startsAt)),
             Chip(label: Text(request.statusLabel)),
             Text('Pickup: ${request.pickupAddress}'),
+            if (request.clinicAddress.isNotEmpty)
+              Text('Clinic: ${request.clinicAddress}'),
             if (request.returnAddress.isNotEmpty)
               Text('Return: ${request.returnAddress}'),
-            Text('Contact: ${request.contactPhone}'),
+            if (request.contactPhone.isNotEmpty)
+              Text('Contact: ${request.contactPhone}'),
             if (request.handlingNotes.isNotEmpty)
               Text('Handling notes: ${request.handlingNotes}'),
             if (request.rejectionReason.isNotEmpty)

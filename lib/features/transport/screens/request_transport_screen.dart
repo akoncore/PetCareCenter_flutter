@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/formatters.dart';
 import '../../../shared/widgets/form_error_banner.dart';
 import '../../../shared/widgets/loading_button.dart';
+import '../../../shared/widgets/info_row.dart';
 import '../../../shared/widgets/responsive.dart';
 import '../../bookings/model/booking.dart';
 import '../model/transport_request.dart';
@@ -35,9 +36,6 @@ class _RequestForm extends StatefulWidget {
 class _RequestFormState extends State<_RequestForm> {
   final _form = GlobalKey<FormState>();
   final _pickup = TextEditingController();
-  final _return = TextEditingController();
-  final _phone = TextEditingController();
-  final _notes = TextEditingController();
 
   Future<void> _submit(RequestTransportViewModel vm) async {
     if (!_form.currentState!.validate()) return;
@@ -45,9 +43,6 @@ class _RequestFormState extends State<_RequestForm> {
       TransportDraft(
         appointmentId: widget.booking.id,
         pickupAddress: _pickup.text.trim(),
-        returnAddress: _return.text.trim(),
-        contactPhone: _phone.text.trim(),
-        handlingNotes: _notes.text.trim(),
       ),
     );
     if (submitted && mounted) Navigator.of(context).pop(true);
@@ -56,9 +51,6 @@ class _RequestFormState extends State<_RequestForm> {
   @override
   void dispose() {
     _pickup.dispose();
-    _return.dispose();
-    _phone.dispose();
-    _notes.dispose();
     super.dispose();
   }
 
@@ -82,6 +74,11 @@ class _RequestFormState extends State<_RequestForm> {
                 children: [
                   Text('${booking.petName} • ${booking.clinicName}'),
                   Text(formatDateTime(booking.startsAt)),
+                  InfoRow(
+                    icon: Icons.local_hospital_outlined,
+                    label: 'Clinic address',
+                    value: booking.clinicAddress,
+                  ),
                   const SizedBox(height: 16),
                   if (error != null) ...[
                     FormErrorBanner(
@@ -95,46 +92,13 @@ class _RequestFormState extends State<_RequestForm> {
                     maxLength: 255,
                     keyboardType: TextInputType.streetAddress,
                     decoration: const InputDecoration(
-                      labelText: 'Pickup address',
-                    ),
-                    validator: (value) => value!.trim().isEmpty
-                        ? 'Enter a pickup address.'
-                        : null,
-                    forceErrorText: error?.fieldError('pickup_address'),
-                  ),
-                  TextFormField(
-                    controller: _return,
-                    enabled: !vm.isSubmitting,
-                    maxLength: 255,
-                    keyboardType: TextInputType.streetAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Return address (optional)',
-                      helperText: 'Defaults to the pickup address.',
-                    ),
-                    forceErrorText: error?.fieldError('return_address'),
-                  ),
-                  TextFormField(
-                    controller: _phone,
-                    enabled: !vm.isSubmitting,
-                    maxLength: 40,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Contact phone',
+                      labelText: 'Your address',
                     ),
                     validator: (value) =>
-                        value!.trim().isEmpty ? 'Enter a contact phone.' : null,
-                    forceErrorText: error?.fieldError('contact_phone'),
+                        value!.trim().isEmpty ? 'Enter your address.' : null,
+                    forceErrorText: error?.fieldError('pickup_address'),
                   ),
-                  TextFormField(
-                    controller: _notes,
-                    enabled: !vm.isSubmitting,
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Handling notes (optional)',
-                    ),
-                    forceErrorText: error?.fieldError('handling_notes'),
-                  ),
+                  const Text('Pickup and return use this address.'),
                   const SizedBox(height: 16),
                   LoadingButton(
                     label: 'Send request',

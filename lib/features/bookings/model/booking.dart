@@ -29,6 +29,7 @@ class Booking {
     this.petName = '',
     this.serviceName = '',
     this.clinicName = '',
+    this.clinicAddress = '',
     this.paymentStatus,
     this.hasTransport = false,
   });
@@ -43,6 +44,7 @@ class Booking {
   final String petName;
   final String serviceName;
   final String clinicName;
+  final String clinicAddress;
   final String? paymentStatus;
   final bool hasTransport;
 
@@ -61,6 +63,7 @@ class Booking {
         petName: petName,
         serviceName: serviceName,
         clinicName: clinicName,
+        clinicAddress: clinicAddress,
         paymentStatus: paymentStatus,
         hasTransport: hasTransport ?? this.hasTransport,
       );
@@ -76,6 +79,7 @@ class Booking {
         petName: json['pet_name'] as String? ?? '',
         serviceName: json['service_name'] as String? ?? '',
         clinicName: json['clinic_name'] as String? ?? '',
+        clinicAddress: json['clinic_address'] as String? ?? '',
         paymentStatus: json['payment_status'] as String?,
         hasTransport: json['transport'] != null,
       );

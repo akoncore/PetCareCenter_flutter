@@ -24,11 +24,9 @@ class FakeTransportRepository implements TransportRepository {
           id: index + 1,
           appointmentId: draft.appointmentId,
           pickupAddress: draft.pickupAddress,
-          returnAddress: draft.returnAddress.isEmpty
-              ? draft.pickupAddress
-              : draft.returnAddress,
-          contactPhone: draft.contactPhone,
-          handlingNotes: draft.handlingNotes,
+          returnAddress: draft.pickupAddress,
+          contactPhone: '',
+          clinicAddress: booking?.clinicAddress ?? '',
           status: cancelled ? 'rejected' : 'requested',
           rejectionReason: cancelled ? 'Appointment cancelled.' : '',
           petName: booking?.petName ?? '',

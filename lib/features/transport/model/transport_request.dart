@@ -6,6 +6,7 @@ class TransportRequest {
     required this.returnAddress,
     required this.contactPhone,
     required this.status,
+    this.clinicAddress = '',
     this.handlingNotes = '',
     this.rejectionReason = '',
     this.petName = '',
@@ -17,6 +18,7 @@ class TransportRequest {
   final String pickupAddress;
   final String returnAddress;
   final String contactPhone;
+  final String clinicAddress;
   final String status;
   final String handlingNotes;
   final String rejectionReason;
@@ -39,7 +41,8 @@ class TransportRequest {
         appointmentId: (json['appointment'] as num).toInt(),
         pickupAddress: json['pickup_address'] as String,
         returnAddress: json['return_address'] as String? ?? '',
-        contactPhone: json['contact_phone'] as String,
+        contactPhone: json['contact_phone'] as String? ?? '',
+        clinicAddress: json['clinic_address'] as String? ?? '',
         status: json['status'] as String,
         handlingNotes: json['handling_notes'] as String? ?? '',
         rejectionReason: json['rejection_reason'] as String? ?? '',
@@ -53,22 +56,13 @@ class TransportDraft {
   const TransportDraft({
     required this.appointmentId,
     required this.pickupAddress,
-    required this.returnAddress,
-    required this.contactPhone,
-    required this.handlingNotes,
   });
 
   final int appointmentId;
   final String pickupAddress;
-  final String returnAddress;
-  final String contactPhone;
-  final String handlingNotes;
 
   Map<String, dynamic> toJson() => {
     'appointment': appointmentId,
     'pickup_address': pickupAddress,
-    if (returnAddress.isNotEmpty) 'return_address': returnAddress,
-    'contact_phone': contactPhone,
-    'handling_notes': handlingNotes,
   };
 }

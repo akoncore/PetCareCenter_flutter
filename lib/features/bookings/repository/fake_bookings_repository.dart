@@ -19,7 +19,8 @@ class FakeBookingsRepository implements BookingsRepository {
             status: BookingStatus.booked,
             petName: 'Luna',
             serviceName: 'Vaccination',
-            clinicName: 'PetCare Central'),
+            clinicName: 'PetCare Central',
+            clinicAddress: FakeClinicsRepository.clinics[0].address),
         Booking(
             id: 2,
             clinicId: 2,
@@ -29,7 +30,8 @@ class FakeBookingsRepository implements BookingsRepository {
             status: BookingStatus.completed,
             petName: 'Rex',
             serviceName: 'Grooming',
-            clinicName: 'Happy Paws'),
+            clinicName: 'Happy Paws',
+            clinicAddress: FakeClinicsRepository.clinics[1].address),
         Booking(
             id: 3,
             clinicId: 1,
@@ -39,7 +41,8 @@ class FakeBookingsRepository implements BookingsRepository {
             status: BookingStatus.cancelled,
             petName: 'Rex',
             serviceName: 'Checkup',
-            clinicName: 'PetCare Central'),
+            clinicName: 'PetCare Central',
+            clinicAddress: FakeClinicsRepository.clinics[0].address),
       ];
 
   final List<Booking> _bookings;
@@ -118,6 +121,7 @@ class FakeBookingsRepository implements BookingsRepository {
       petName: petNameOf(draft.petId),
       serviceName: service.name,
       clinicName: clinic.name,
+      clinicAddress: clinic.address,
     );
     _bookings.add(booking);
     return booking;

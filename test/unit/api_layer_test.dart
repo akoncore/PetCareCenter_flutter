@@ -79,8 +79,6 @@ void main() {
         expect(request.data, {
           'appointment': 7,
           'pickup_address': '15 Abay Ave',
-          'contact_phone': '+77001234567',
-          'handling_notes': '',
         });
         return jsonBody({'id': 1}, 201);
       }
@@ -94,7 +92,8 @@ void main() {
             'appointment': 7,
             'pickup_address': '15 Abay Ave',
             'return_address': '15 Abay Ave',
-            'contact_phone': '+77001234567',
+            'contact_phone': '',
+            'clinic_address': '10 Clinic St',
             'status': 'at_clinic',
             'pet_name': 'Luna',
             'starts_at': '2027-01-15T10:00:00Z',
@@ -106,15 +105,13 @@ void main() {
     await repo.createRequest(const TransportDraft(
       appointmentId: 7,
       pickupAddress: '15 Abay Ave',
-      returnAddress: '',
-      contactPhone: '+77001234567',
-      handlingNotes: '',
     ));
     final page = await repo.fetchRequests(2);
     expect(page.page, 2);
     expect(page.hasMore, isFalse);
     expect(page.results.single.statusLabel, 'At clinic');
     expect(page.results.single.petName, 'Luna');
+    expect(page.results.single.clinicAddress, '10 Clinic St');
   });
 
   test('clinic catalogue falls back to the offline cache', () async {

@@ -9,6 +9,7 @@ import '../../../shared/widgets/status_chip.dart';
 import '../../transport/screens/request_transport_screen.dart';
 import '../model/booking.dart';
 import '../view_model/bookings_view_model.dart';
+import 'booking_details_screen.dart';
 
 class MyBookingsScreen extends StatelessWidget {
   const MyBookingsScreen({super.key, this.onFindClinic, this.onOpenTransport});
@@ -16,17 +17,19 @@ class MyBookingsScreen extends StatelessWidget {
   final VoidCallback? onFindClinic;
   final VoidCallback? onOpenTransport;
 
-  Future<void> _requestTransport(BuildContext context, Booking booking) async {
+  Future<void> _openBookingRoute(BuildContext context, Booking booking, Widget screen) async {
     final vm = context.read<BookingsViewModel>();
-    final submitted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => RequestTransportScreen(booking: booking)),
+    final openTransport = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => screen),
     );
-    if (!context.mounted || submitted != true) return;
-    vm.replaceWhere((item) => item.id == booking.id, (item) => item.copyWith(hasTransport: true));
+    if (!context.mounted || openTransport != true) return;
+    if (!booking.hasTransport) {
+      vm.replaceWhere((item) => item.id == booking.id, (item) => item.copyWith(hasTransport: true));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transport request sent')),
+      );
+    }
     onOpenTransport?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Transport request sent')),
-    );
   }
 
   Future<void> _cancel(BuildContext context, Booking booking) async {
@@ -115,7 +118,8 @@ class MyBookingsScreen extends StatelessWidget {
                       booking: b,
                       isCancelling: vm.cancellingIds.contains(b.id),
                       onCancel: () => _cancel(context, b),
-                      onTransport: b.hasTransport ? onOpenTransport : () => _requestTransport(context, b),
+                      onDetails: () => _openBookingRoute(context, b, BookingDetailsScreen(booking: b)),
+                      onTransport: b.hasTransport ? onOpenTransport : () => _openBookingRoute(context, b, RequestTransportScreen(booking: b)),
                     );
                   },
                   footer: LoadMoreFooter(
@@ -135,11 +139,12 @@ class MyBookingsScreen extends StatelessWidget {
 }
 
 class _BookingCard extends StatelessWidget {
-  const _BookingCard({required this.booking, required this.isCancelling, required this.onCancel, this.onTransport});
+  const _BookingCard({required this.booking, required this.isCancelling, required this.onCancel, required this.onDetails, this.onTransport});
 
   final Booking booking;
   final bool isCancelling;
   final VoidCallback onCancel;
+  final VoidCallback onDetails;
   final VoidCallback? onTransport;
 
   @override
@@ -162,6 +167,10 @@ class _BookingCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text('${booking.petName} • ${booking.clinicName}'),
           Text(formatDateTime(booking.startsAt), style: text.bodySmall),
+          TextButton(
+            onPressed: onDetails,
+            child: const Text('Booking details'),
+          ),
           if (booking.canRequestTransport || booking.hasTransport)
             TextButton.icon(
               onPressed: isCancelling ? null : onTransport,
