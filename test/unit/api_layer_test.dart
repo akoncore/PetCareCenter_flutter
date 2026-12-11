@@ -9,6 +9,7 @@ import 'package:petcare_flutter/core/exceptions/api_exception.dart';
 import 'package:petcare_flutter/core/storage/catalogue_cache.dart';
 import 'package:petcare_flutter/core/storage/token_storage.dart';
 import 'package:petcare_flutter/features/clinics/repository/api_clinics_repository.dart';
+import 'package:petcare_flutter/features/pets/repository/api_pets_repository.dart';
 import 'package:petcare_flutter/features/transport/model/transport_request.dart';
 import 'package:petcare_flutter/features/transport/repository/api_transport_repository.dart';
 
@@ -112,6 +113,35 @@ void main() {
     expect(page.results.single.statusLabel, 'At clinic');
     expect(page.results.single.petName, 'Luna');
     expect(page.results.single.clinicAddress, '10 Clinic St');
+  });
+
+  test('pet photo uses multipart upload and supports clearing the image', () async {
+    final repo = ApiPetsRepository(api);
+    adapter.handler = (request) {
+      expect(request.method, 'PATCH');
+      expect(request.uri.path, '/api/pets/pet-1/');
+      final data = request.data;
+      if (data is FormData) {
+        expect(data.fields, isEmpty);
+        expect(data.files.single.key, 'photo');
+        expect(data.files.single.value.filename, 'luna.png');
+        expect(data.files.single.value.length, 3);
+      } else {
+        expect(data, {'photo': null});
+      }
+      return jsonBody({
+        'id': 'pet-1',
+        'name': 'Luna',
+        'species': 'cat',
+        'photo': data is FormData ? '/media/pets/luna.png' : null,
+      });
+    };
+    final updated = await repo.updatePhoto(
+      'pet-1',
+      (bytes: Uint8List.fromList([1, 2, 3]), filename: 'luna.png'),
+    );
+    expect(updated.photoUrl, 'http://test/media/pets/luna.png');
+    expect((await repo.updatePhoto('pet-1', null)).photoUrl, isNull);
   });
 
   test('clinic catalogue falls back to the offline cache', () async {

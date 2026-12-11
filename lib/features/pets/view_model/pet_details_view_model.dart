@@ -15,6 +15,9 @@ class PetDetailsViewModel extends SafeChangeNotifier {
   ApiException? error;
   bool isDeleting = false;
   ApiException? deleteError;
+  bool isUpdatingPhoto = false;
+
+  bool get isBusy => isDeleting || isUpdatingPhoto;
 
   Future<void> load() async {
     status = ViewStatus.loading;
@@ -35,8 +38,22 @@ class PetDetailsViewModel extends SafeChangeNotifier {
     notifyListeners();
   }
 
+  Future<ApiException?> updatePhoto(PetPhoto? photo) async {
+    isUpdatingPhoto = true;
+    notifyListeners();
+    try {
+      pet = await _repository.updatePhoto(petId, photo);
+      return null;
+    } on ApiException catch (e) {
+      return e;
+    } finally {
+      isUpdatingPhoto = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> delete() async {
-    if (isDeleting) return false;
+    if (isBusy) return false;
     isDeleting = true;
     deleteError = null;
     notifyListeners();

@@ -27,6 +27,11 @@ class BookingDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final endsAt = booking.endsAt;
+    final payment = switch (booking.paymentStatus) {
+      'pending_on_site' => 'Pending on-site payment',
+      'paid_on_site' => 'Paid on-site',
+      _ => null,
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('Booking details')),
       body: SafeArea(
@@ -65,6 +70,12 @@ class BookingDetailsScreen extends StatelessWidget {
                 label: 'Clinic address',
                 value: booking.clinicAddress,
               ),
+              if (payment != null)
+                InfoRow(
+                  icon: Icons.payments_outlined,
+                  label: 'Payment',
+                  value: payment,
+                ),
               if (booking.canRequestTransport || booking.hasTransport) ...[
                 const SizedBox(height: 16),
                 FilledButton.icon(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/state/view_status.dart';
 import '../../../shared/formatters.dart';
@@ -11,7 +12,7 @@ import '../model/pet.dart';
 import '../repository/pets_repository.dart';
 import '../view_model/pet_details_view_model.dart';
 import 'add_pet_screen.dart';
-import 'pets_screen.dart';
+import '../widgets/pet_avatar.dart';
 
 class PetDetailsScreen extends StatelessWidget {
   const PetDetailsScreen({super.key, required this.petId, this.initial});
@@ -32,6 +33,42 @@ class _PetDetailsView extends StatelessWidget {
   const _PetDetailsView({this.initialName});
 
   final String? initialName;
+
+  Future<void> _changePhoto(BuildContext context) async {
+    final vm = context.read<PetDetailsViewModel>();
+    PetPhoto photo;
+    try {
+      final selected = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 90,
+        requestFullMetadata: false,
+      );
+      if (selected == null || !context.mounted) return;
+      photo = (bytes: await selected.readAsBytes(), filename: selected.name);
+    } on Exception {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the selected photo.')),
+      );
+      return;
+    }
+    if (context.mounted) await _savePhoto(context, vm, photo);
+  }
+
+  Future<void> _savePhoto(
+    BuildContext context,
+    PetDetailsViewModel vm,
+    PetPhoto? photo,
+  ) async {
+    if (vm.isBusy) return;
+    final error = await vm.updatePhoto(photo);
+    if (!context.mounted || error == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error.fieldError('photo') ?? error.message)),
+    );
+  }
 
   Future<void> _edit(BuildContext context, Pet pet) async {
     final vm = context.read<PetDetailsViewModel>();
@@ -73,13 +110,13 @@ class _PetDetailsView extends StatelessWidget {
             IconButton(
               key: const Key('edit_pet'),
               tooltip: 'Edit',
-              onPressed: vm.isDeleting ? null : () => _edit(context, pet),
+              onPressed: vm.isBusy ? null : () => _edit(context, pet),
               icon: const Icon(Icons.edit),
             ),
             IconButton(
               key: const Key('delete_pet'),
               tooltip: 'Delete',
-              onPressed: vm.isDeleting ? null : () => _delete(context, pet),
+              onPressed: vm.isBusy ? null : () => _delete(context, pet),
               icon: vm.isDeleting
                   ? const SizedBox(
                       width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -93,24 +130,56 @@ class _PetDetailsView extends StatelessWidget {
         error: vm.error,
         onRetry: vm.load,
         empty: const SizedBox(),
-        builder: (context) => _PetInfo(pet: pet!),
+        builder: (context) => _PetInfo(
+          pet: pet!,
+          isUpdatingPhoto: vm.isUpdatingPhoto,
+          onChangePhoto: vm.isBusy ? null : () => _changePhoto(context),
+          onRemovePhoto: vm.isBusy ? null : () => _savePhoto(context, vm, null),
+        ),
       ),
     );
   }
 }
 
 class _PetInfo extends StatelessWidget {
-  const _PetInfo({required this.pet});
+  const _PetInfo({
+    required this.pet,
+    required this.isUpdatingPhoto,
+    required this.onChangePhoto,
+    required this.onRemovePhoto,
+  });
 
   final Pet pet;
+  final bool isUpdatingPhoto;
+  final VoidCallback? onChangePhoto;
+  final VoidCallback? onRemovePhoto;
 
   @override
   Widget build(BuildContext context) {
+    final hasPhoto = pet.photoUrl?.isNotEmpty ?? false;
     final header = Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(children: [
-          CircleAvatar(radius: 40, child: Icon(speciesIcon(pet.species), size: 40)),
+          PetAvatar(pet: pet, radius: 40),
+          if (isUpdatingPhoto)
+            const LinearProgressIndicator()
+          else
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                TextButton.icon(
+                  onPressed: onChangePhoto,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(hasPhoto ? 'Change photo' : 'Add photo'),
+                ),
+                if (hasPhoto)
+                  TextButton(
+                    onPressed: onRemovePhoto,
+                    child: const Text('Remove photo'),
+                  ),
+              ],
+            ),
           const SizedBox(height: 12),
           Text(pet.name,
               style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),

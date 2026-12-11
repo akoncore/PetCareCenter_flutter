@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+typedef PetPhoto = ({Uint8List bytes, String filename});
+
 /// `PetSerializer` from apps/pets/serializers.py.
 class Pet {
   const Pet({
@@ -14,6 +18,7 @@ class Pet {
     this.allergies = '',
     this.notes = '',
     this.clinicId,
+    this.photoUrl,
   });
 
   final String id; // UUID
@@ -29,6 +34,7 @@ class Pet {
   final String allergies;
   final String notes;
   final int? clinicId;
+  final String? photoUrl;
 
   static const genders = ['male', 'female', 'unknown'];
   static const sizes = ['unknown', 'small', 'medium', 'large'];
@@ -50,10 +56,13 @@ class Pet {
         allergies: json['allergies'] as String? ?? '',
         notes: json['notes'] as String? ?? '',
         clinicId: (json['clinic'] as num?)?.toInt(),
+        photoUrl: json['photo'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'clinic': clinicId,
+        'photo': photoUrl,
         ...PetDraft.fromPet(this).toJson(),
       };
 }
@@ -121,7 +130,9 @@ class PetDraft {
         'notes': notes.trim(),
       };
 
-  Pet toPet(String id) => Pet(
+  Pet toPet(String id, {int? clinicId, String? photoUrl}) => Pet(
+        clinicId: clinicId,
+        photoUrl: photoUrl,
         id: id,
         name: name.trim(),
         species: species.trim(),

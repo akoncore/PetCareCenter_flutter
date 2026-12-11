@@ -6,16 +6,9 @@ import '../../../shared/widgets/responsive.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../model/pet.dart';
 import '../view_model/pets_view_model.dart';
+import '../widgets/pet_avatar.dart';
 import 'add_pet_screen.dart';
 import 'pet_details_screen.dart';
-
-IconData speciesIcon(String species) {
-  final s = species.toLowerCase();
-  if (s.contains('dog')) return Icons.pets;
-  if (s.contains('cat')) return Icons.emoji_nature;
-  if (s.contains('bird')) return Icons.flutter_dash;
-  return Icons.cruelty_free;
-}
 
 class PetsScreen extends StatelessWidget {
   const PetsScreen({super.key});
@@ -75,7 +68,7 @@ class PetsScreen extends StatelessWidget {
                 return Card(
                   key: Key('pet_${pet.id}'),
                   child: ListTile(
-                    leading: CircleAvatar(child: Icon(speciesIcon(pet.species))),
+                    leading: PetAvatar(pet: pet),
                     title: Text(pet.name),
                     subtitle: Text([capitalize(pet.species), pet.breed]
                         .where((s) => s.isNotEmpty)

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../core/api/paginated.dart';
 import '../../../core/exceptions/api_exception.dart';
 import '../model/pet.dart';
@@ -89,9 +91,23 @@ class FakePetsRepository implements PetsRepository {
     final index = _pets.indexWhere((p) => p.id == id);
     if (index < 0) throw ApiException('Not found.', kind: ApiErrorKind.notFound, statusCode: 404);
     _checkMicrochip(draft, id);
-    final pet = draft.toPet(id);
+    final previous = _pets[index];
+    final pet = draft.toPet(id, clinicId: previous.clinicId, photoUrl: previous.photoUrl);
     _pets[index] = pet;
     return pet;
+  }
+
+  @override
+  Future<Pet> updatePhoto(String id, PetPhoto? photo) async {
+    final previous = await getPet(id);
+    final photoUrl = photo == null ? null : 'data:image/*;base64,${base64Encode(photo.bytes)}';
+    final updated = PetDraft.fromPet(previous).toPet(
+      id,
+      clinicId: previous.clinicId,
+      photoUrl: photoUrl,
+    );
+    _pets[_pets.indexOf(previous)] = updated;
+    return updated;
   }
 
   @override
