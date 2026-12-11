@@ -25,6 +25,7 @@ abstract class PagedListViewModel<T> extends SafeChangeNotifier {
       status = ViewStatus.loading;
       error = null;
     }
+    isLoadingMore = false;
     loadMoreError = null;
     notifyListeners();
     try {

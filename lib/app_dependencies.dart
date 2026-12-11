@@ -16,6 +16,9 @@ import 'features/clinics/repository/fake_clinics_repository.dart';
 import 'features/pets/repository/api_pets_repository.dart';
 import 'features/pets/repository/fake_pets_repository.dart';
 import 'features/pets/repository/pets_repository.dart';
+import 'features/transport/repository/api_transport_repository.dart';
+import 'features/transport/repository/fake_transport_repository.dart';
+import 'features/transport/repository/transport_repository.dart';
 
 /// Composition root: decides between real Dio repositories and fakes.
 class AppDependencies {
@@ -24,6 +27,7 @@ class AppDependencies {
     required this.pets,
     required this.clinics,
     required this.bookings,
+    required this.transport,
     required this.sessionEvents,
     required this.settings,
     required this.usesFakes,
@@ -33,6 +37,7 @@ class AppDependencies {
   final PetsRepository pets;
   final ClinicsRepository clinics;
   final BookingsRepository bookings;
+  final TransportRepository transport;
   final SessionEvents sessionEvents;
   final SettingsStorage settings;
   final bool usesFakes;
@@ -55,6 +60,7 @@ class AppDependencies {
       pets: ApiPetsRepository(api),
       clinics: ApiClinicsRepository(api, FileCatalogueCache()),
       bookings: ApiBookingsRepository(api),
+      transport: ApiTransportRepository(api),
       sessionEvents: events,
       settings: SharedPrefsSettingsStorage(),
       usesFakes: false,
@@ -79,6 +85,7 @@ class AppDependencies {
       pets: petsRepo,
       clinics: clinics ?? FakeClinicsRepository(latency: latency),
       bookings: bookingsRepo,
+      transport: FakeTransportRepository(bookingsRepo, latency: latency),
       sessionEvents: SessionEvents(),
       settings: settings ?? InMemorySettingsStorage(),
       usesFakes: true,

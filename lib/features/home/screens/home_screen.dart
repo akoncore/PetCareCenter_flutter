@@ -11,11 +11,14 @@ import '../../pets/repository/pets_repository.dart';
 import '../../pets/screens/pets_screen.dart';
 import '../../pets/view_model/pets_view_model.dart';
 import '../../profile/screens/profile_screen.dart';
+import '../../transport/repository/transport_repository.dart';
+import '../../transport/screens/transport_screen.dart';
+import '../../transport/view_model/transport_view_model.dart';
 import '../../../shared/widgets/responsive.dart';
 import '../view_model/home_view_model.dart';
 import 'dashboard_tab.dart';
 
-enum HomeTab { home, pets, clinics, bookings, profile }
+enum HomeTab { home, pets, clinics, bookings, transport, profile }
 
 /// Main shell. Bottom navigation on phones, NavigationRail at >= 600px.
 class HomeScreen extends StatefulWidget {
@@ -33,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     (HomeTab.pets, Icons.pets_outlined, Icons.pets, 'Pets'),
     (HomeTab.clinics, Icons.local_hospital_outlined, Icons.local_hospital, 'Clinics'),
     (HomeTab.bookings, Icons.event_note_outlined, Icons.event_note, 'Bookings'),
+    (HomeTab.transport, Icons.local_shipping_outlined, Icons.local_shipping, 'Transport'),
     (HomeTab.profile, Icons.person_outline, Icons.person, 'Profile'),
   ];
 
@@ -49,6 +53,8 @@ class _HomeScreenState extends State<HomeScreen> {
             create: (c) => ClinicsViewModel(c.read<ClinicsRepository>())..load()),
         ChangeNotifierProvider(
             create: (c) => BookingsViewModel(c.read<BookingsRepository>())..load()),
+        ChangeNotifierProvider(
+            create: (c) => TransportViewModel(c.read<TransportRepository>())),
       ],
       child: Builder(builder: _buildShell),
     );
@@ -57,6 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _select(BuildContext context, HomeTab tab) {
     // Bookings may have been created from clinic screens: refresh quietly.
     if (tab == HomeTab.bookings) context.read<BookingsViewModel>().load(silent: true);
+    if (tab == HomeTab.transport) context.read<TransportViewModel>().load();
     if (tab == HomeTab.home) context.read<HomeViewModel>().load();
     setState(() => _tab = tab);
   }
@@ -66,7 +73,14 @@ class _HomeScreenState extends State<HomeScreen> {
       DashboardTab(onOpenTab: (tab) => _select(context, tab)),
       const PetsScreen(),
       const ClinicsScreen(),
-      MyBookingsScreen(onFindClinic: () => _select(context, HomeTab.clinics)),
+      MyBookingsScreen(
+        onFindClinic: () => _select(context, HomeTab.clinics),
+        onOpenTransport: () => _select(context, HomeTab.transport),
+      ),
+      if (_tab == HomeTab.transport)
+        TransportScreen(onOpenBookings: () => _select(context, HomeTab.bookings))
+      else
+        const SizedBox.shrink(),
       const ProfileScreen(),
     ];
     final body = IndexedStack(index: _tab.index, children: pages);

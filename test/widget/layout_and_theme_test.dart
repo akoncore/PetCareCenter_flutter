@@ -23,7 +23,7 @@ void main() {
   testWidgets('large system font (2.0x) renders every main screen without overflow',
       (tester) async {
     await pumpApp(tester, textScale: 2.0);
-    for (final tab in ['Pets', 'Clinics', 'Bookings', 'Profile', 'Home']) {
+    for (final tab in ['Pets', 'Clinics', 'Bookings', 'Transport', 'Profile', 'Home']) {
       await openTab(tester, tab);
       expect(tester.takeException(), isNull, reason: '$tab overflowed');
     }
