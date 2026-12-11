@@ -1,0 +1,116 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:petcare_flutter/core/api/api_client.dart';
+import 'package:petcare_flutter/core/api/session_events.dart';
+import 'package:petcare_flutter/core/exceptions/api_exception.dart';
+import 'package:petcare_flutter/core/storage/catalogue_cache.dart';
+import 'package:petcare_flutter/core/storage/token_storage.dart';
+import 'package:petcare_flutter/features/clinics/repository/api_clinics_repository.dart';
+
+/// Scripted HTTP layer: no sockets, fully deterministic.
+class ScriptedAdapter implements HttpClientAdapter {
+  ScriptedAdapter(this.handler);
+
+  ResponseBody Function(RequestOptions options) handler;
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream,
+      Future<void>? cancelFuture) async {
+    requests.add(options);
+    return handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody jsonBody(Object data, [int status = 200]) => ResponseBody.fromString(
+      jsonEncode(data),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType]
+      },
+    );
+
+void main() {
+  late InMemoryTokenStorage tokens;
+  late SessionEvents events;
+  late ScriptedAdapter adapter;
+  late ApiClient api;
+
+  setUp(() {
+    tokens = InMemoryTokenStorage(accessToken: 'abc123');
+    events = SessionEvents();
+    adapter = ScriptedAdapter((_) => jsonBody({'ok': true}));
+    final dio = Dio(BaseOptions(baseUrl: 'http://test/api'))..httpClientAdapter = adapter;
+    api = ApiClient(tokenStorage: tokens, sessionEvents: events, dio: dio);
+  });
+
+  test('adds DRF "Token" header to protected requests only', () async {
+    await api.get('/pets/');
+    await api.post('/auth/login/', data: {}, auth: false);
+    expect(adapter.requests[0].headers['Authorization'], 'Token abc123');
+    expect(adapter.requests[1].headers.containsKey('Authorization'), isFalse);
+  });
+
+  test('401 clears tokens and emits session expired', () async {
+    adapter.handler = (_) => jsonBody(
+        {'code': 'not_authenticated', 'detail': 'Invalid token.', 'fields': {}}, 401);
+    var expired = 0;
+    events.onExpired.listen((_) => expired++);
+    await expectLater(
+        api.get('/pets/'), throwsA(isA<ApiException>().having((e) => e.isUnauthorized, 'u', true)));
+    await Future<void>.delayed(Duration.zero);
+    expect(await tokens.readAccessToken(), isNull);
+    expect(expired, 1);
+  });
+
+  test('clinic catalogue falls back to the offline cache', () async {
+    final cache = MemoryCatalogueCache();
+    final repo = ApiClinicsRepository(api, cache);
+    adapter.handler = (_) => jsonBody([
+          {'id': 1, 'name': 'Demo Clinic', 'address': 'Street', 'city': 'Almaty'}
+        ]);
+    final online = await repo.fetchClinics();
+    expect(online.fromCache, isFalse);
+
+    adapter.handler = (o) => throw DioException.connectionError(requestOptions: o, reason: 'off');
+    final offline = await repo.fetchClinics();
+    expect(offline.fromCache, isTrue);
+    expect(offline.data.single.name, 'Demo Clinic');
+  });
+
+  test('clinic details compose clinic + services across pages', () async {
+    final repo = ApiClinicsRepository(api, MemoryCatalogueCache());
+    adapter.handler = (o) {
+      if (o.path == '/clinics/1/') {
+        return jsonBody({'id': 1, 'name': 'Demo', 'address': 'A', 'city': 'B'});
+      }
+      final page = o.queryParameters['page'];
+      if (page == 1) {
+        return jsonBody({
+          'count': 3,
+          'next': 'http://test/api/services/?page=2',
+          'results': [
+            {'id': 1, 'clinic': 1, 'name': 'Checkup', 'price': '5000.00'},
+            {'id': 2, 'clinic': 2, 'name': 'Other clinic', 'price': '1.00'},
+          ],
+        });
+      }
+      return jsonBody({
+        'count': 3,
+        'next': null,
+        'results': [
+          {'id': 3, 'clinic': 1, 'name': 'Vaccination', 'price': '7000.00'},
+        ],
+      });
+    };
+    final details = await repo.fetchClinicDetails(1);
+    expect(details.clinic.name, 'Demo');
+    expect(details.services.map((s) => s.name), ['Checkup', 'Vaccination']);
+  });
+}
