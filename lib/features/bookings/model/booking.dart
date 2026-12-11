@@ -46,9 +46,11 @@ class Booking {
   final String? paymentStatus;
   final bool hasTransport;
 
+  bool get canRequestTransport => status == BookingStatus.booked && !hasTransport;
+
   bool get canCancel => status == BookingStatus.booked;
 
-  Booking copyWith({BookingStatus? status}) => Booking(
+  Booking copyWith({BookingStatus? status, bool? hasTransport}) => Booking(
         id: id,
         clinicId: clinicId,
         petId: petId,
@@ -60,7 +62,7 @@ class Booking {
         serviceName: serviceName,
         clinicName: clinicName,
         paymentStatus: paymentStatus,
-        hasTransport: hasTransport,
+        hasTransport: hasTransport ?? this.hasTransport,
       );
 
   factory Booking.fromJson(Map<String, dynamic> json) => Booking(

@@ -58,6 +58,7 @@ class _PetCareAppState extends State<PetCareApp> {
         Provider.value(value: deps.pets),
         Provider.value(value: deps.clinics),
         Provider.value(value: deps.bookings),
+        Provider.value(value: deps.transport),
         ChangeNotifierProvider.value(value: _auth),
         ChangeNotifierProvider.value(value: _theme),
       ],

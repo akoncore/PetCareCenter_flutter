@@ -54,6 +54,18 @@ class FakeBookingsRepository implements BookingsRepository {
   /// Resolves pet names for new bookings (the real backend does this server-side).
   String Function(String petId) petNameOf = (id) => id;
 
+  Booking? bookingById(int id) {
+    for (final booking in _bookings) {
+      if (booking.id == id) return booking;
+    }
+    return null;
+  }
+
+  void markTransportRequested(Booking booking) {
+    final index = _bookings.indexWhere((item) => item.id == booking.id);
+    _bookings[index] = booking.copyWith(hasTransport: true);
+  }
+
   Future<void> _wait() async {
     await Future<void>.delayed(latency);
     final error = failNext ?? failure;

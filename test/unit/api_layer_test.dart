@@ -9,6 +9,8 @@ import 'package:petcare_flutter/core/exceptions/api_exception.dart';
 import 'package:petcare_flutter/core/storage/catalogue_cache.dart';
 import 'package:petcare_flutter/core/storage/token_storage.dart';
 import 'package:petcare_flutter/features/clinics/repository/api_clinics_repository.dart';
+import 'package:petcare_flutter/features/transport/model/transport_request.dart';
+import 'package:petcare_flutter/features/transport/repository/api_transport_repository.dart';
 
 /// Scripted HTTP layer: no sockets, fully deterministic.
 class ScriptedAdapter implements HttpClientAdapter {
@@ -67,6 +69,52 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(await tokens.readAccessToken(), isNull);
     expect(expired, 1);
+  });
+
+  test('transport sends pickup details and reads paginated status', () async {
+    final repo = ApiTransportRepository(api);
+    adapter.handler = (request) {
+      expect(request.uri.path, '/api/transport/');
+      if (request.method == 'POST') {
+        expect(request.data, {
+          'appointment': 7,
+          'pickup_address': '15 Abay Ave',
+          'contact_phone': '+77001234567',
+          'handling_notes': '',
+        });
+        return jsonBody({'id': 1}, 201);
+      }
+      expect(request.queryParameters['page'], 2);
+      return jsonBody({
+        'count': 2,
+        'next': null,
+        'results': [
+          {
+            'id': 1,
+            'appointment': 7,
+            'pickup_address': '15 Abay Ave',
+            'return_address': '15 Abay Ave',
+            'contact_phone': '+77001234567',
+            'status': 'at_clinic',
+            'pet_name': 'Luna',
+            'starts_at': '2027-01-15T10:00:00Z',
+          },
+        ],
+      });
+    };
+
+    await repo.createRequest(const TransportDraft(
+      appointmentId: 7,
+      pickupAddress: '15 Abay Ave',
+      returnAddress: '',
+      contactPhone: '+77001234567',
+      handlingNotes: '',
+    ));
+    final page = await repo.fetchRequests(2);
+    expect(page.page, 2);
+    expect(page.hasMore, isFalse);
+    expect(page.results.single.statusLabel, 'At clinic');
+    expect(page.results.single.petName, 'Luna');
   });
 
   test('clinic catalogue falls back to the offline cache', () async {
