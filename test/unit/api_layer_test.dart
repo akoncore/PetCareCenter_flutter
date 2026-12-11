@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -142,6 +143,20 @@ void main() {
     );
     expect(updated.photoUrl, 'http://test/media/pets/luna.png');
     expect((await repo.updatePhoto('pet-1', null)).photoUrl, isNull);
+  });
+
+  test('clinic catalogue is available when local cache writes fail', () async {
+    final cache = FileCatalogueCache(
+      directory: () async => throw const FileSystemException('Directory unavailable'),
+    );
+    final repo = ApiClinicsRepository(api, cache);
+    adapter.handler = (_) => jsonBody([
+          {'id': 1, 'name': 'Demo Clinic', 'address': 'Street', 'city': 'Almaty'},
+        ]);
+
+    final result = await repo.fetchClinics();
+    expect(result.data.single.name, 'Demo Clinic');
+    expect(result.fromCache, isFalse);
   });
 
   test('clinic catalogue falls back to the offline cache', () async {

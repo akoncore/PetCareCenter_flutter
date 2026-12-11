@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class CachedEntry {
@@ -19,9 +20,17 @@ abstract class CatalogueCache {
 /// Stores JSON files in the application documents directory.
 class FileCatalogueCache implements CatalogueCache {
   FileCatalogueCache({Future<Directory> Function()? directory})
-      : _directory = directory ?? getApplicationDocumentsDirectory;
+      : _directory = directory ?? _defaultDirectory;
 
   final Future<Directory> Function() _directory;
+
+  static Future<Directory> _defaultDirectory() async {
+    try {
+      return await getApplicationDocumentsDirectory();
+    } on MissingPlatformDirectoryException {
+      return getApplicationSupportDirectory();
+    }
+  }
 
   Future<File> _file(String key) async {
     final base = await _directory();
@@ -32,11 +41,22 @@ class FileCatalogueCache implements CatalogueCache {
 
   @override
   Future<void> write(String key, Object? data) async {
-    final file = await _file(key);
-    await file.writeAsString(jsonEncode({
+    final payload = jsonEncode({
       'saved_at': DateTime.now().toIso8601String(),
       'data': data,
-    }));
+    });
+    try {
+      final file = await _file(key);
+      await file.writeAsString(payload);
+    } on FileSystemException {
+      // The online catalogue remains usable when local storage is unwritable.
+    } on MissingPlatformDirectoryException {
+      // Some sessions have no writable application directory.
+    } on MissingPluginException {
+      // The platform may not provide a file cache.
+    } on UnsupportedError {
+      // Filesystem APIs are unavailable on the web.
+    }
   }
 
   @override
