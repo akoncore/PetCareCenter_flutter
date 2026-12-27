@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../home/screens/home_screen.dart';
 import '../view_model/auth_view_model.dart';
 import 'login_screen.dart';
+import 'team_screen.dart';
 
 /// Chooses the root screen from the session state.
 class AuthGate extends StatelessWidget {
@@ -21,6 +22,10 @@ class AuthGate extends StatelessWidget {
       case AuthStatus.unauthenticated:
         return const LoginScreen();
       case AuthStatus.authenticated:
+        final role = context.watch<AuthViewModel>().user?.role;
+        if (role == 'staff' || role == 'driver') {
+          return TeamScreen(driver: role == 'driver');
+        }
         return const HomeScreen();
     }
   }

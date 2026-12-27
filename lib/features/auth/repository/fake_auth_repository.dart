@@ -14,6 +14,17 @@ class FakeAuthRepository implements AuthRepository {
   final Duration latency;
 
   final Map<String, ({String password, User user})> _accounts = {
+    for (final role in ['staff', 'driver'])
+      '$role@petcare.test': (
+        password: demoPassword,
+        user: User(
+          id: role == 'staff' ? 2 : 3,
+          email: '$role@petcare.test',
+          firstName: 'Demo',
+          lastName: role,
+          role: role,
+        ),
+      ),
     demoEmail: (
       password: demoPassword,
       user: const User(id: 1, email: demoEmail, firstName: 'Demo', lastName: 'Owner'),
@@ -27,8 +38,12 @@ class FakeAuthRepository implements AuthRepository {
     await _wait();
     final account = _accounts[email.trim().toLowerCase()];
     if (account == null || account.password != password) {
-      throw ApiException('Invalid login credentials.',
-          kind: ApiErrorKind.validation, statusCode: 400, code: 'validation_error');
+      throw ApiException(
+        'Invalid login credentials.',
+        kind: ApiErrorKind.validation,
+        statusCode: 400,
+        code: 'validation_error',
+      );
     }
     await _tokens.saveTokens(accessToken: 'fake-token-${account.user.id}');
     return account.user;
@@ -40,20 +55,29 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
     required String firstName,
     required String lastName,
+    String role = 'owner',
+    String? code,
   }) async {
     await _wait();
     final key = email.trim().toLowerCase();
     if (_accounts.containsKey(key)) {
-      throw ApiException('An account with this email already exists.',
-          kind: ApiErrorKind.conflict,
-          statusCode: 409,
-          code: 'email_exists',
-          fieldErrors: {
-            'email': ['An account with this email already exists.']
-          });
+      throw ApiException(
+        'An account with this email already exists.',
+        kind: ApiErrorKind.conflict,
+        statusCode: 409,
+        code: 'email_exists',
+        fieldErrors: {
+          'email': ['An account with this email already exists.'],
+        },
+      );
     }
-    final user =
-        User(id: _accounts.length + 1, email: key, firstName: firstName, lastName: lastName);
+    final user = User(
+      id: _accounts.length + 1,
+      email: key,
+      firstName: firstName,
+      lastName: lastName,
+      role: role,
+    );
     _accounts[key] = (password: password, user: user);
     return login(email: key, password: password);
   }

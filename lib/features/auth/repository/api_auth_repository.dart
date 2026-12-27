@@ -29,15 +29,22 @@ class ApiAuthRepository implements AuthRepository {
     required String password,
     required String firstName,
     required String lastName,
+    String role = 'owner',
+    String? code,
   }) async {
-    await _api.post('/auth/register/',
+    final response = await _api.post('/auth/register/',
         data: {
           'email': email.trim().toLowerCase(),
           'password': password,
           'first_name': firstName.trim(),
           'last_name': lastName.trim(),
+          if (role != 'owner') 'team_role': role == 'driver' ? 'clinic_transport' : 'clinic_staff',
+          if (code != null) 'code': code,
         },
         auth: false);
+    if (response is Map && response['code_required'] == true) {
+      throw ApiException('Enter the six-digit code sent to your email.', code: 'code_required');
+    }
     return login(email: email, password: password);
   }
 

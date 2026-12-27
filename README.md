@@ -1,11 +1,13 @@
 # PetCare — Flutter client
 
-Mobile app for pet owners on top of the existing Django REST backend
+Mobile app for pet owners, clinic staff and drivers on top of the existing Django REST backend
 [akoncore/PetCareCenter](https://github.com/akoncore/PetCareCenter). Owners can register,
 sign in, manage their pets, browse clinics and services, book appointments and cancel them.
 
-The backend was analysed, not changed: see **[docs/backend_api_mapping.md](docs/backend_api_mapping.md)**
-for every endpoint, request/response body, auth rule, error and the screen that uses it.
+Choose the account type during registration. Sign-in uses the role returned by the API.
+Clinic staff can view appointments and transport requests. Drivers can view their trips.
+Use the updated backend with `OPEN_TEAM_REGISTRATION=1` for self-registration.
+In fake mode, sign in with `staff@petcare.test` or `driver@petcare.test` and `password123`.
 
 > **Auth note:** the backend uses DRF **TokenAuthentication** (`Authorization: Token <key>`), not JWT,
 > and has no refresh endpoint. The app stores that token in `flutter_secure_storage` and treats any 401

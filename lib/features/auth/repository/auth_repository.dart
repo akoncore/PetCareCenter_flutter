@@ -10,6 +10,8 @@ abstract class AuthRepository {
     required String password,
     required String firstName,
     required String lastName,
+    String role = 'owner',
+    String? code,
   });
 
   /// Returns the current user when a stored token is still valid, otherwise null.
