@@ -1,3 +1,5 @@
+import '../../transport/screens/ride_fields.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,7 +18,12 @@ import '../view_model/create_booking_view_model.dart';
 
 /// Pops with the created Booking.
 class CreateBookingScreen extends StatelessWidget {
-  const CreateBookingScreen({super.key, required this.clinicId, this.serviceId, this.clock});
+  const CreateBookingScreen({
+    super.key,
+    required this.clinicId,
+    this.serviceId,
+    this.clock,
+  });
 
   final int clinicId;
   final int? serviceId;
@@ -38,8 +45,15 @@ class CreateBookingScreen extends StatelessWidget {
   }
 }
 
-class _CreateBookingView extends StatelessWidget {
+class _CreateBookingView extends StatefulWidget {
   const _CreateBookingView();
+  @override
+  State<_CreateBookingView> createState() => _CreateBookingViewState();
+}
+
+class _CreateBookingViewState extends State<_CreateBookingView> {
+  bool withRide = false;
+  final ride = GlobalKey<RideFieldsState>();
 
   Future<void> _pickDate(BuildContext context) async {
     final vm = context.read<CreateBookingViewModel>();
@@ -64,7 +78,9 @@ class _CreateBookingView extends StatelessWidget {
 
   Future<void> _submit(BuildContext context) async {
     final vm = context.read<CreateBookingViewModel>();
-    final booking = await vm.submit();
+    final data = ride.currentState?.validate();
+    if (withRide && data == null) return;
+    final booking = await vm.submit(transport: data);
     if (booking != null && context.mounted) Navigator.of(context).pop(booking);
   }
 
@@ -73,7 +89,9 @@ class _CreateBookingView extends StatelessWidget {
     final vm = context.watch<CreateBookingViewModel>();
     return Scaffold(
       key: const Key('create_booking_screen'),
-      appBar: AppBar(title: Text('Book at ${vm.details?.clinic.name ?? 'clinic'}')),
+      appBar: AppBar(
+        title: Text('Book at ${vm.details?.clinic.name ?? 'clinic'}'),
+      ),
       body: StatusSwitcher(
         status: vm.status,
         error: vm.error,
@@ -85,82 +103,115 @@ class _CreateBookingView extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: ResponsiveCenter(
               maxWidth: 640,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (vm.submitError != null) ...[
-                  FormErrorBanner(message: vm.submitError!.message),
-                  const SizedBox(height: 16),
-                ],
-                if (vm.pets.isEmpty)
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.pets),
-                      title: const Text('You have no pets yet'),
-                      subtitle: const Text('Add a pet to book an appointment.'),
-                      trailing: FilledButton(
-                          onPressed: () => _addPet(context), child: const Text('Add')),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (vm.submitError != null) ...[
+                    FormErrorBanner(message: vm.submitError!.message),
+                    const SizedBox(height: 16),
+                  ],
+                  if (vm.pets.isEmpty)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.pets),
+                        title: const Text('You have no pets yet'),
+                        subtitle: const Text(
+                          'Add a pet to book an appointment.',
+                        ),
+                        trailing: FilledButton(
+                          onPressed: () => _addPet(context),
+                          child: const Text('Add'),
+                        ),
+                      ),
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      key: const Key('booking_pet'),
+                      initialValue: vm.selectedPetId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Pet',
+                        errorText: vm.selectedPetId == null
+                            ? 'Choose a pet'
+                            : null,
+                      ),
+                      items: [
+                        for (final p in vm.pets)
+                          DropdownMenuItem(
+                            value: p.id,
+                            child: Text('${p.name} (${p.species})'),
+                          ),
+                      ],
+                      onChanged: vm.isSubmitting ? null : vm.selectPet,
                     ),
-                  )
-                else
-                  DropdownButtonFormField<String>(
-                    key: const Key('booking_pet'),
-                    initialValue: vm.selectedPetId,
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<int>(
+                    key: const Key('booking_service'),
+                    initialValue: vm.selectedServiceId,
                     isExpanded: true,
                     decoration: InputDecoration(
-                      labelText: 'Pet',
-                      errorText: vm.selectedPetId == null ? 'Choose a pet' : null,
+                      labelText: 'Service',
+                      errorText: vm.selectedServiceId == null
+                          ? 'Choose a service'
+                          : null,
                     ),
                     items: [
-                      for (final p in vm.pets)
-                        DropdownMenuItem(value: p.id, child: Text('${p.name} (${p.species})')),
-                    ],
-                    onChanged: vm.isSubmitting ? null : vm.selectPet,
-                  ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<int>(
-                  key: const Key('booking_service'),
-                  initialValue: vm.selectedServiceId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Service',
-                    errorText: vm.selectedServiceId == null ? 'Choose a service' : null,
-                  ),
-                  items: [
-                    for (final s in services)
-                      DropdownMenuItem(
+                      for (final s in services)
+                        DropdownMenuItem(
                           value: s.id,
-                          child: Text('${s.name} • ${s.durationMinutes} min • ${formatPrice(s.price)}',
-                              overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: vm.isSubmitting ? null : vm.selectService,
-                ),
-                const SizedBox(height: 16),
-                InkWell(
-                  key: const Key('booking_date'),
-                  onTap: vm.isSubmitting ? null : () => _pickDate(context),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                        labelText: 'Date', suffixIcon: Icon(Icons.calendar_today)),
-                    child: Text(formatDate(vm.date)),
+                          child: Text(
+                            '${s.name} • ${s.durationMinutes} min • ${formatPrice(s.price)}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: vm.isSubmitting ? null : vm.selectService,
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text('Time (clinic local time)', style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 8),
-                _Slots(vm: vm),
-                if (vm.slotsStatus == ViewStatus.success && vm.selectedSlot == null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text('Choose a time slot',
-                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  const SizedBox(height: 16),
+                  InkWell(
+                    key: const Key('booking_date'),
+                    onTap: vm.isSubmitting ? null : () => _pickDate(context),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Date',
+                        suffixIcon: Icon(Icons.calendar_today),
+                      ),
+                      child: Text(formatDate(vm.date)),
+                    ),
                   ),
-                const SizedBox(height: 24),
-                LoadingButton(
-                  key: const Key('submit_booking'),
-                  label: 'Confirm booking',
-                  isLoading: vm.isSubmitting,
-                  onPressed: vm.canSubmit ? () => _submit(context) : null,
-                ),
-              ]),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Time (clinic local time)',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  _Slots(vm: vm),
+                  if (vm.slotsStatus == ViewStatus.success &&
+                      vm.selectedSlot == null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Choose a time slot',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 24),
+                  SwitchListTile(
+                    title: const Text('Добавить перевозку'),
+                    value: withRide,
+                    onChanged: (v) => setState(() => withRide = v),
+                  ),
+                  if (withRide) RideFields(key: ride, clinic: vm.clinicId),
+                  LoadingButton(
+                    key: const Key('submit_booking'),
+                    label: 'Confirm booking',
+                    isLoading: vm.isSubmitting,
+                    onPressed: vm.canSubmit ? () => _submit(context) : null,
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -180,28 +231,42 @@ class _Slots extends StatelessWidget {
       case ViewStatus.initial:
       case ViewStatus.loading:
         return const Padding(
-            padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator()),
+        );
       case ViewStatus.error:
-        return Column(children: [
-          Text(vm.slotsError?.message ?? 'Could not load slots'),
-          TextButton.icon(
-              onPressed: vm.loadSlots, icon: const Icon(Icons.refresh), label: const Text('Retry')),
-        ]);
+        return Column(
+          children: [
+            Text(vm.slotsError?.message ?? 'Could not load slots'),
+            TextButton.icon(
+              onPressed: vm.loadSlots,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        );
       case ViewStatus.empty:
         return const EmptyView(
-            icon: Icons.event_busy,
-            title: 'No free slots on this day',
-            message: 'Pick another date.');
+          icon: Icons.event_busy,
+          title: 'No free slots on this day',
+          message: 'Pick another date.',
+        );
       case ViewStatus.success:
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final slot in vm.slots)
-            ChoiceChip(
-              key: Key('slot_${slot.label}'),
-              label: Text(slot.label),
-              selected: vm.selectedSlot?.startsAt == slot.startsAt,
-              onSelected: slot.available && !vm.isSubmitting ? (_) => vm.selectSlot(slot) : null,
-            ),
-        ]);
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final slot in vm.slots)
+              ChoiceChip(
+                key: Key('slot_${slot.label}'),
+                label: Text(slot.label),
+                selected: vm.selectedSlot?.startsAt == slot.startsAt,
+                onSelected: slot.available && !vm.isSubmitting
+                    ? (_) => vm.selectSlot(slot)
+                    : null,
+              ),
+          ],
+        );
     }
   }
 }

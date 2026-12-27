@@ -1,3 +1,5 @@
+import 'ride_fields.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,24 +36,19 @@ class _RequestForm extends StatefulWidget {
 }
 
 class _RequestFormState extends State<_RequestForm> {
-  final _form = GlobalKey<FormState>();
-  final _pickup = TextEditingController();
-
+  final ride = GlobalKey<RideFieldsState>();
   Future<void> _submit(RequestTransportViewModel vm) async {
-    if (!_form.currentState!.validate()) return;
+    final data = ride.currentState!.validate();
+    if (data == null) return;
+    vm.clearError();
     final submitted = await vm.submit(
       TransportDraft(
         appointmentId: widget.booking.id,
-        pickupAddress: _pickup.text.trim(),
+        pickupAddress: data['pickup_address'] as String,
+        details: data,
       ),
     );
     if (submitted && mounted) Navigator.of(context).pop(true);
-  }
-
-  @override
-  void dispose() {
-    _pickup.dispose();
-    super.dispose();
   }
 
   @override
@@ -66,46 +63,36 @@ class _RequestFormState extends State<_RequestForm> {
         appBar: AppBar(title: const Text('Request transport')),
         body: SafeArea(
           child: ResponsiveCenter(
-            child: Form(
-              key: _form,
-              onChanged: vm.clearError,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text('${booking.petName} • ${booking.clinicName}'),
-                  Text(formatDateTime(booking.startsAt)),
-                  InfoRow(
-                    icon: Icons.local_hospital_outlined,
-                    label: 'Clinic address',
-                    value: booking.clinicAddress,
-                  ),
-                  const SizedBox(height: 16),
-                  if (error != null) ...[
-                    FormErrorBanner(
-                      message: error.fieldError('appointment') ?? error.message,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+
+                  children: [
+                    Text('${booking.petName} • ${booking.clinicName}'),
+                    Text(formatDateTime(booking.startsAt)),
+                    InfoRow(
+                      icon: Icons.local_hospital_outlined,
+                      label: 'Clinic address',
+                      value: booking.clinicAddress,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
+                    if (error != null) ...[
+                      FormErrorBanner(
+                        message:
+                            error.fieldError('appointment') ?? error.message,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    RideFields(key: ride, clinic: booking.clinicId),
+                    LoadingButton(
+                      label: 'Send request',
+                      isLoading: vm.isSubmitting,
+                      onPressed: () => _submit(vm),
+                    ),
                   ],
-                  TextFormField(
-                    controller: _pickup,
-                    enabled: !vm.isSubmitting,
-                    maxLength: 255,
-                    keyboardType: TextInputType.streetAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Your address',
-                    ),
-                    validator: (value) =>
-                        value!.trim().isEmpty ? 'Enter your address.' : null,
-                    forceErrorText: error?.fieldError('pickup_address'),
-                  ),
-                  const Text('Pickup and return use this address.'),
-                  const SizedBox(height: 16),
-                  LoadingButton(
-                    label: 'Send request',
-                    isLoading: vm.isSubmitting,
-                    onPressed: () => _submit(vm),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

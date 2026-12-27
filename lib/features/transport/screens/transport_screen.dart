@@ -1,3 +1,5 @@
+import 'ride_fields.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -44,7 +46,7 @@ class TransportScreen extends StatelessWidget {
           child: AdaptiveListView(
             itemCount: vm.items.length,
             itemBuilder: (context, index) =>
-                _TransportCard(request: vm.items[index]),
+                TransportCard(request: vm.items[index]),
             footer: LoadMoreFooter(
               isLoading: vm.isLoadingMore,
               hasMore: vm.hasMore,
@@ -58,8 +60,8 @@ class TransportScreen extends StatelessWidget {
   }
 }
 
-class _TransportCard extends StatelessWidget {
-  const _TransportCard({required this.request});
+class TransportCard extends StatelessWidget {
+  const TransportCard({super.key, required this.request});
 
   final TransportRequest request;
 
@@ -81,6 +83,8 @@ class _TransportCard extends StatelessWidget {
             ),
             if (startsAt != null) Text(formatDateTime(startsAt)),
             Chip(label: Text(request.statusLabel)),
+            if (request.driver != null)
+              Text(driverDescription(request.driver!)),
             Text('Pickup: ${request.pickupAddress}'),
             if (request.clinicAddress.isNotEmpty)
               Text('Clinic: ${request.clinicAddress}'),

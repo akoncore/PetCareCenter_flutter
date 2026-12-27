@@ -1,3 +1,5 @@
+import '../../transport/screens/driver_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -23,8 +25,9 @@ class AuthGate extends StatelessWidget {
         return const LoginScreen();
       case AuthStatus.authenticated:
         final role = context.watch<AuthViewModel>().user?.role;
-        if (role == 'staff' || role == 'driver') {
-          return TeamScreen(driver: role == 'driver');
+        if (role == 'driver') return const DriverScreen();
+        if (role == 'staff') {
+          return const TeamScreen(driver: false);
         }
         return const HomeScreen();
     }

@@ -8,6 +8,12 @@ class TransportViewModel extends PagedListViewModel<TransportRequest> {
 
   final TransportRepository _repository;
 
+  void applyUpdates(List<TransportRequest> recent) {
+    final updates = {for (final trip in recent) trip.id: trip};
+    items = [for (final trip in items) updates[trip.id] ?? trip];
+    notifyListeners();
+  }
+
   @override
   Future<Paginated<TransportRequest>> fetchPage(int page) =>
       _repository.fetchRequests(page);
