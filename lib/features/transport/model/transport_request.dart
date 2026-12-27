@@ -10,6 +10,7 @@ class TransportRequest {
     this.handlingNotes = '',
     this.rejectionReason = '',
     this.petName = '',
+    this.driver,
     this.startsAt,
   });
 
@@ -23,10 +24,11 @@ class TransportRequest {
   final String handlingNotes;
   final String rejectionReason;
   final String petName;
+  final Map<String, dynamic>? driver;
   final DateTime? startsAt;
 
   String get statusLabel => switch (status) {
-    'requested' => 'Requested',
+    'requested' => driver == null ? 'Requested' : 'Ожидаем ответа водителя',
     'confirmed' => 'Confirmed',
     'picked_up' => 'Picked up',
     'at_clinic' => 'At clinic',
@@ -46,6 +48,7 @@ class TransportRequest {
         status: json['status'] as String,
         handlingNotes: json['handling_notes'] as String? ?? '',
         rejectionReason: json['rejection_reason'] as String? ?? '',
+        driver: json['driver'] as Map<String, dynamic>?,
         petName: json['pet_name'] as String? ?? '',
         startsAt: DateTime.tryParse(json['starts_at'] as String? ?? '')
             ?.toLocal(),
@@ -56,12 +59,15 @@ class TransportDraft {
   const TransportDraft({
     required this.appointmentId,
     required this.pickupAddress,
+    this.details = const {},
   });
+  final Map<String, dynamic> details;
 
   final int appointmentId;
   final String pickupAddress;
 
   Map<String, dynamic> toJson() => {
+    ...details,
     'appointment': appointmentId,
     'pickup_address': pickupAddress,
   };

@@ -6,7 +6,15 @@ import '../model/transport_request.dart';
 import 'transport_repository.dart';
 
 class FakeTransportRepository implements TransportRepository {
-  FakeTransportRepository(this._bookings, {required this.latency});
+  FakeTransportRepository(this._bookings, {required this.latency}) {
+    _bookings.requestTrip = (id, details) => createRequest(
+      TransportDraft(
+        appointmentId: id,
+        pickupAddress: details['pickup_address'] as String,
+        details: details,
+      ),
+    );
+  }
 
   final FakeBookingsRepository _bookings;
   final Duration latency;
@@ -24,8 +32,10 @@ class FakeTransportRepository implements TransportRepository {
           id: index + 1,
           appointmentId: draft.appointmentId,
           pickupAddress: draft.pickupAddress,
-          returnAddress: draft.pickupAddress,
-          contactPhone: '',
+          returnAddress:
+              draft.details['return_address'] as String? ?? draft.pickupAddress,
+          contactPhone: draft.details['contact_phone'] as String? ?? '',
+          handlingNotes: draft.details['handling_notes'] as String? ?? '',
           clinicAddress: booking?.clinicAddress ?? '',
           status: cancelled ? 'rejected' : 'requested',
           rejectionReason: cancelled ? 'Appointment cancelled.' : '',
@@ -51,5 +61,28 @@ class FakeTransportRepository implements TransportRepository {
     }
     _bookings.markTransportRequested(booking);
     _requests.add(draft);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> drivers(int clinic) async => [
+    {
+      'id': 1,
+      'first_name': 'Alex',
+      'last_name': 'Test',
+      'vehicle_model': 'Toyota Camry',
+      'vehicle_color': 'White',
+    },
+  ];
+  Map<String, dynamic> _profile = {};
+  @override
+  Future<Map<String, dynamic>> profile() async => _profile;
+  @override
+  Future<void> saveProfile(Map<String, dynamic> data) async {
+    _profile = data;
+  }
+
+  @override
+  Future<void> advance(int id, String status, {String? reason}) async {
+    throw ApiException('Use a connected driver account.');
   }
 }

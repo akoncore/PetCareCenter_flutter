@@ -17,7 +17,12 @@ void main() {
     expect(find.text('Abay Ave 10'), findsOneWidget);
     await tapAndSettle(tester, find.text('Request transport'));
     expect(find.text('Abay Ave 10'), findsOneWidget);
-    expect(find.byType(TextFormField), findsOneWidget);
+    await tapAndSettle(tester, find.byType(DropdownButtonFormField<int>));
+    await tapAndSettle(tester, find.textContaining('Toyota Camry').last);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Телефон владельца'),
+      '77012345678',
+    );
 
     final submit = find.text('Send request');
     await tapAndSettle(tester, submit);

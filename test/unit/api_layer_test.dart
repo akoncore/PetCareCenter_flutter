@@ -22,8 +22,11 @@ class ScriptedAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     requests.add(options);
     return handler(options);
   }
@@ -32,11 +35,12 @@ class ScriptedAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-ResponseBody jsonBody(Object data, [int status = 200]) => ResponseBody.fromString(
+ResponseBody jsonBody(Object data, [int status = 200]) =>
+    ResponseBody.fromString(
       jsonEncode(data),
       status,
       headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType]
+        Headers.contentTypeHeader: [Headers.jsonContentType],
       },
     );
 
@@ -50,7 +54,8 @@ void main() {
     tokens = InMemoryTokenStorage(accessToken: 'abc123');
     events = SessionEvents();
     adapter = ScriptedAdapter((_) => jsonBody({'ok': true}));
-    final dio = Dio(BaseOptions(baseUrl: 'http://test/api'))..httpClientAdapter = adapter;
+    final dio = Dio(BaseOptions(baseUrl: 'http://test/api'))
+      ..httpClientAdapter = adapter;
     api = ApiClient(tokenStorage: tokens, sessionEvents: events, dio: dio);
   });
 
@@ -62,15 +67,44 @@ void main() {
   });
 
   test('401 clears tokens and emits session expired', () async {
-    adapter.handler = (_) => jsonBody(
-        {'code': 'not_authenticated', 'detail': 'Invalid token.', 'fields': {}}, 401);
+    adapter.handler = (_) => jsonBody({
+      'code': 'not_authenticated',
+      'detail': 'Invalid token.',
+      'fields': {},
+    }, 401);
     var expired = 0;
     events.onExpired.listen((_) => expired++);
     await expectLater(
-        api.get('/pets/'), throwsA(isA<ApiException>().having((e) => e.isUnauthorized, 'u', true)));
+      api.get('/pets/'),
+      throwsA(isA<ApiException>().having((e) => e.isUnauthorized, 'u', true)),
+    );
     await Future<void>.delayed(Duration.zero);
     expect(await tokens.readAccessToken(), isNull);
     expect(expired, 1);
+  });
+
+  test('driver directory, profile and refusal use Django endpoints', () async {
+    final repo = ApiTransportRepository(api);
+    adapter.handler = (request) {
+      if (request.uri.path == '/api/clinics/8/transport-drivers/') {
+        return jsonBody([
+          {'id': 42, 'vehicle_model': 'Toyota Camry'},
+        ]);
+      }
+      if (request.uri.path == '/api/auth/driver-profile/') {
+        if (request.method == 'PATCH') {
+          expect(request.data, {'accepting_requests': false});
+        }
+        return jsonBody({'id': 42});
+      }
+      expect(request.uri.path, '/api/transport/7/advance/');
+      expect(request.data, {'status': 'rejected', 'rejection_reason': 'Busy'});
+      return jsonBody({});
+    };
+    expect((await repo.drivers(8)).single['id'], 42);
+    expect((await repo.profile())['id'], 42);
+    await repo.saveProfile({'accepting_requests': false});
+    await repo.advance(7, 'rejected', reason: 'Busy');
   });
 
   test('transport sends pickup details and reads paginated status', () async {
@@ -80,6 +114,7 @@ void main() {
       if (request.method == 'POST') {
         expect(request.data, {
           'appointment': 7,
+          'driver_id': 9,
           'pickup_address': '15 Abay Ave',
         });
         return jsonBody({'id': 1}, 201);
@@ -104,10 +139,13 @@ void main() {
       });
     };
 
-    await repo.createRequest(const TransportDraft(
-      appointmentId: 7,
-      pickupAddress: '15 Abay Ave',
-    ));
+    await repo.createRequest(
+      const TransportDraft(
+        appointmentId: 7,
+        details: {'driver_id': 9},
+        pickupAddress: '15 Abay Ave',
+      ),
+    );
     final page = await repo.fetchRequests(2);
     expect(page.page, 2);
     expect(page.hasMore, isFalse);
@@ -116,43 +154,47 @@ void main() {
     expect(page.results.single.clinicAddress, '10 Clinic St');
   });
 
-  test('pet photo uses multipart upload and supports clearing the image', () async {
-    final repo = ApiPetsRepository(api);
-    adapter.handler = (request) {
-      expect(request.method, 'PATCH');
-      expect(request.uri.path, '/api/pets/pet-1/');
-      final data = request.data;
-      if (data is FormData) {
-        expect(data.fields, isEmpty);
-        expect(data.files.single.key, 'photo');
-        expect(data.files.single.value.filename, 'luna.png');
-        expect(data.files.single.value.length, 3);
-      } else {
-        expect(data, {'photo': null});
-      }
-      return jsonBody({
-        'id': 'pet-1',
-        'name': 'Luna',
-        'species': 'cat',
-        'photo': data is FormData ? '/media/pets/luna.png' : null,
-      });
-    };
-    final updated = await repo.updatePhoto(
-      'pet-1',
-      (bytes: Uint8List.fromList([1, 2, 3]), filename: 'luna.png'),
-    );
-    expect(updated.photoUrl, 'http://test/media/pets/luna.png');
-    expect((await repo.updatePhoto('pet-1', null)).photoUrl, isNull);
-  });
+  test(
+    'pet photo uses multipart upload and supports clearing the image',
+    () async {
+      final repo = ApiPetsRepository(api);
+      adapter.handler = (request) {
+        expect(request.method, 'PATCH');
+        expect(request.uri.path, '/api/pets/pet-1/');
+        final data = request.data;
+        if (data is FormData) {
+          expect(data.fields, isEmpty);
+          expect(data.files.single.key, 'photo');
+          expect(data.files.single.value.filename, 'luna.png');
+          expect(data.files.single.value.length, 3);
+        } else {
+          expect(data, {'photo': null});
+        }
+        return jsonBody({
+          'id': 'pet-1',
+          'name': 'Luna',
+          'species': 'cat',
+          'photo': data is FormData ? '/media/pets/luna.png' : null,
+        });
+      };
+      final updated = await repo.updatePhoto('pet-1', (
+        bytes: Uint8List.fromList([1, 2, 3]),
+        filename: 'luna.png',
+      ));
+      expect(updated.photoUrl, 'http://test/media/pets/luna.png');
+      expect((await repo.updatePhoto('pet-1', null)).photoUrl, isNull);
+    },
+  );
 
   test('clinic catalogue is available when local cache writes fail', () async {
     final cache = FileCatalogueCache(
-      directory: () async => throw const FileSystemException('Directory unavailable'),
+      directory: () async =>
+          throw const FileSystemException('Directory unavailable'),
     );
     final repo = ApiClinicsRepository(api, cache);
     adapter.handler = (_) => jsonBody([
-          {'id': 1, 'name': 'Demo Clinic', 'address': 'Street', 'city': 'Almaty'},
-        ]);
+      {'id': 1, 'name': 'Demo Clinic', 'address': 'Street', 'city': 'Almaty'},
+    ]);
 
     final result = await repo.fetchClinics();
     expect(result.data.single.name, 'Demo Clinic');
@@ -163,12 +205,13 @@ void main() {
     final cache = MemoryCatalogueCache();
     final repo = ApiClinicsRepository(api, cache);
     adapter.handler = (_) => jsonBody([
-          {'id': 1, 'name': 'Demo Clinic', 'address': 'Street', 'city': 'Almaty'}
-        ]);
+      {'id': 1, 'name': 'Demo Clinic', 'address': 'Street', 'city': 'Almaty'},
+    ]);
     final online = await repo.fetchClinics();
     expect(online.fromCache, isFalse);
 
-    adapter.handler = (o) => throw DioException.connectionError(requestOptions: o, reason: 'off');
+    adapter.handler = (o) =>
+        throw DioException.connectionError(requestOptions: o, reason: 'off');
     final offline = await repo.fetchClinics();
     expect(offline.fromCache, isTrue);
     expect(offline.data.single.name, 'Demo Clinic');

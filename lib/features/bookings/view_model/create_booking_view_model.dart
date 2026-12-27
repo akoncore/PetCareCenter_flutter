@@ -17,8 +17,8 @@ class CreateBookingViewModel extends SafeChangeNotifier {
     required this.clinicId,
     int? serviceId,
     DateTime Function()? clock,
-  })  : selectedServiceId = serviceId,
-        _clock = clock ?? DateTime.now;
+  }) : selectedServiceId = serviceId,
+       _clock = clock ?? DateTime.now;
 
   final ClinicsRepository _clinics;
   final PetsRepository _pets;
@@ -54,7 +54,10 @@ class CreateBookingViewModel extends SafeChangeNotifier {
   }
 
   bool get canSubmit =>
-      !isSubmitting && selectedPetId != null && selectedServiceId != null && selectedSlot != null;
+      !isSubmitting &&
+      selectedPetId != null &&
+      selectedServiceId != null &&
+      selectedSlot != null;
 
   Future<void> load() async {
     status = ViewStatus.loading;
@@ -71,7 +74,9 @@ class CreateBookingViewModel extends SafeChangeNotifier {
           !details!.services.any((s) => s.id == selectedServiceId)) {
         selectedServiceId = null;
       }
-      selectedServiceId ??= details!.services.isEmpty ? null : details!.services.first.id;
+      selectedServiceId ??= details!.services.isEmpty
+          ? null
+          : details!.services.first.id;
       selectedPetId ??= pets.isEmpty ? null : pets.first.id;
       status = ViewStatus.success;
     } on ApiException catch (e) {
@@ -129,11 +134,16 @@ class CreateBookingViewModel extends SafeChangeNotifier {
     notifyListeners();
     try {
       final requestedDate = date;
-      final result =
-          await _clinics.fetchSlots(clinicId: clinicId, serviceId: serviceId, date: requestedDate);
+      final result = await _clinics.fetchSlots(
+        clinicId: clinicId,
+        serviceId: serviceId,
+        date: requestedDate,
+      );
       if (requestedDate != date || serviceId != selectedServiceId) return;
       slots = result;
-      slotsStatus = result.any((s) => s.available) ? ViewStatus.success : ViewStatus.empty;
+      slotsStatus = result.any((s) => s.available)
+          ? ViewStatus.success
+          : ViewStatus.empty;
     } on ApiException catch (e) {
       slotsError = e;
       slotsStatus = ViewStatus.error;
@@ -141,21 +151,26 @@ class CreateBookingViewModel extends SafeChangeNotifier {
     notifyListeners();
   }
 
-  Future<Booking?> submit() async {
+  Future<Booking?> submit({Map<String, dynamic>? transport}) async {
     if (!canSubmit) return null;
     isSubmitting = true;
     submitError = null;
     notifyListeners();
     try {
-      return await _bookings.createBooking(BookingDraft(
-        clinicId: clinicId,
-        petId: selectedPetId!,
-        serviceId: selectedServiceId!,
-        startsAt: selectedSlot!.startsAt,
-      ));
+      return await _bookings.createBooking(
+        BookingDraft(
+          transport: transport,
+          clinicId: clinicId,
+          petId: selectedPetId!,
+          serviceId: selectedServiceId!,
+          startsAt: selectedSlot!.startsAt,
+        ),
+      );
     } on ApiException catch (e) {
       submitError = e;
-      if (e.kind == ApiErrorKind.conflict) loadSlots(); // slot taken meanwhile: refresh
+      if (e.kind == ApiErrorKind.conflict) {
+        loadSlots(); // slot taken meanwhile: refresh
+      }
       return null;
     } finally {
       isSubmitting = false;
