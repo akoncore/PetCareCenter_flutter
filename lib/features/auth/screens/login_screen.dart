@@ -126,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 if (usesFakes) ...[
                   const SizedBox(height: 16),
                   Text(
-                    'Demo mode (USE_FAKES): ${FakeAuthRepository.demoEmail} / '
+                    'Demo mode (USE_FAKES)\n${FakeAuthRepository.demoEmail}\nstaff@petcare.test\ndriver@petcare.test\nPassword '
                     '${FakeAuthRepository.demoPassword}',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,

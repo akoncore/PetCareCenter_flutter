@@ -7,6 +7,24 @@ import 'package:petcare_flutter/features/home/screens/home_screen.dart';
 import '../helpers.dart';
 
 void main() {
+  for (final role in ['Clinic staff', 'Driver']) {
+    testWidgets('register as $role and open team workspace', (tester) async {
+      await pumpApp(tester, signedIn: false);
+      await tapAndSettle(tester, find.byKey(const Key('go_register')));
+      await tapAndSettle(tester, find.text('Pet owner'));
+      await tapAndSettle(tester, find.text(role).last);
+      await tester.enterText(find.byKey(const Key('register_first_name')), 'Aru');
+      await tester.enterText(find.byKey(const Key('register_last_name')), 'Sadyk');
+      await tester.enterText(find.byKey(const Key('register_email')), 'aru@petcare.test');
+      await tester.enterText(find.byKey(const Key('register_password')), 'goodpass1');
+      await tester.enterText(find.byKey(const Key('register_confirm')), 'goodpass1');
+      await tapAndSettle(tester, find.byKey(const Key('register_submit')));
+      expect(find.text(role), findsOneWidget);
+      expect(find.text('Transport'), findsOneWidget);
+      expect(find.text('Appointments'), role == 'Driver' ? findsNothing : findsOneWidget);
+    });
+  }
+
   testWidgets('login validates fields and shows server errors', (tester) async {
     await pumpApp(tester, signedIn: false);
     await tester.tap(find.byKey(const Key('login_submit')));

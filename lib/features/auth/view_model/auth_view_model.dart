@@ -43,9 +43,11 @@ class AuthViewModel extends SafeChangeNotifier {
     required String password,
     required String firstName,
     required String lastName,
+    String role = 'owner',
+    String? code,
   }) =>
       _submit(() => _repository.register(
-          email: email, password: password, firstName: firstName, lastName: lastName));
+          email: email, password: password, firstName: firstName, lastName: lastName, role: role, code: code));
 
   Future<bool> _submit(Future<User> Function() action) async {
     if (isSubmitting) return false;
